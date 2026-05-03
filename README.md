@@ -1,97 +1,211 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# FitnessFlow 🏋️
 
-# Getting Started
+A multi-step onboarding app built with **React Native CLI + TypeScript** for the Lemon Studios assignment.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+---
 
-## Step 1: Start Metro
+## 📱 App Overview
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+FitnessFlow is a guided fitness onboarding flow that collects user preferences across multiple steps and creates a personalised fitness plan. It demonstrates:
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- Multi-step navigation with validation
+- **Conditional steps** based on user input
+- Local persistence with AsyncStorage
+- Remote sync via MockAPI (REST)
+- Resume capability on app reopen
+- Clean state management with Context + useReducer
 
-```sh
-# Using npm
+---
+
+## 🔄 Flow Logic
+
+```
+Step 1: Age Range  →  Step 2: Fitness Goal  →  Step 3: Workout Preferences
+                                    ↓
+           [If goal = "Lose Weight" or "Build Muscle"]
+                     Step 4: Diet Preferences  (conditional)
+                                    ↓
+           [If age = "35–44" or "45+"]
+                     Step 5: Health Conditions  (conditional)
+                                    ↓
+                          Final: Summary Screen
+```
+
+### Conditional Step Rules
+| Step | Condition |
+|------|-----------|
+| Diet Preferences | Only shown if goal is **Lose Weight** or **Build Muscle** |
+| Health Conditions | Only shown if age is **35–44** or **45+** |
+
+---
+
+## 🏗️ Architecture
+
+```
+src/
+├── types/          → TypeScript interfaces & union types
+├── utils/
+│   └── constants.ts → Colors, step definitions, getActiveSteps()
+├── services/
+│   ├── api.ts      → MockAPI calls (POST/PUT/GET /progress)
+│   └── storage.ts  → AsyncStorage wrapper
+├── store/
+│   └── FlowContext.tsx → Global state (Context + useReducer)
+├── components/
+│   ├── OptionCard.tsx  → Radio / multi-select card
+│   ├── ProgressBar.tsx → Animated step progress
+│   └── StepLayout.tsx  → Step wrapper with Next/Back footer
+└── screens/
+    ├── FlowScreen.tsx      → Route switcher
+    ├── AgeStep.tsx
+    ├── GoalStep.tsx
+    ├── PreferencesStep.tsx
+    ├── DietStep.tsx        → Conditional
+    ├── HealthStep.tsx      → Conditional
+    └── SummaryScreen.tsx
+```
+
+---
+
+## 🧠 State Management
+
+Using **React Context + useReducer** — the React-idiomatic pattern for medium-complexity state. Avoided Redux/Zustand to keep it simple and dependency-light.
+
+The `FlowState` tracks:
+- `currentStepIndex` — which step the user is on
+- `formData` — all collected answers
+- `completedSteps` — for progress indicator
+- `remoteId` — MockAPI record ID for updates
+- `isSyncing / syncError` — API state
+
+`getActiveSteps(formData)` dynamically filters the full step list based on user answers — this is the heart of the conditional flow logic.
+
+---
+
+## 🌐 Backend Integration
+
+Using **MockAPI** (https://mockapi.io) as the backend.
+
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| POST | `/progress` | Create new progress record |
+| PUT | `/progress/:id` | Update existing record |
+| GET | `/progress/:id` | Fetch saved progress |
+
+**Setup your own MockAPI:**
+1. Go to https://mockapi.io → Create project
+2. Add resource `progress` with schema:
+   ```json
+   {
+     "id": "string",
+     "currentStep": "number",
+     "formData": "object",
+     "completedSteps": "array",
+     "updatedAt": "string"
+   }
+   ```
+3. Copy your base URL → update `MOCKAPI_BASE_URL` in `src/utils/constants.ts`
+
+---
+
+## 💾 Resume Capability
+
+1. **Local-first**: Every state change is auto-saved to AsyncStorage
+2. **On app launch**: Load from AsyncStorage immediately (no flicker)
+3. **Remote sync**: If a `remoteId` exists, also fetch latest from MockAPI
+4. **Conflict resolution**: Remote wins (more up-to-date)
+
+---
+
+## ⚙️ Setup & Run
+
+### Prerequisites
+- Node.js ≥ 18
+- React Native CLI environment set up ([RN Setup Guide](https://reactnative.dev/docs/set-up-your-environment))
+- Android Studio (for Android) or Xcode (for iOS)
+
+### Steps
+
+```bash
+# 1. Clone repo
+git clone <your-repo-url>
+cd FitnessFlow
+
+# 2. Install dependencies
+npm install
+
+# 3. For iOS (Mac only)
+cd ios && pod install && cd ..
+
+# 4. Start Metro bundler
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
+# 5a. Run on Android
 npm run android
 
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
+# 5b. Run on iOS
 npm run ios
-
-# OR using Yarn
-yarn ios
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+### Update MockAPI URL
+In `src/utils/constants.ts`:
+```ts
+export const MOCKAPI_BASE_URL = 'https://YOUR_ID.mockapi.io/api/v1';
+```
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+---
 
-## Step 3: Modify your app
+## 📦 Dependencies
 
-Now that you have successfully run the app, let's make changes!
+| Package | Reason |
+|---------|--------|
+| `@react-native-async-storage/async-storage` | Local persistence |
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+No navigation library used intentionally — steps are rendered conditionally in `FlowScreen.tsx` to keep things simple and avoid over-engineering a linear flow.
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+---
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+## ✅ Assignment Checklist
 
-## Congratulations! :tada:
+| Feature | Status |
+|---------|--------|
+| 4–5 step flow | ✅ 5 steps (3 base + 2 conditional) |
+| Input validation | ✅ Alert shown if required field empty |
+| Next / Back navigation | ✅ |
+| Progress indicator | ✅ Animated bar + dots + percentage |
+| Conditional flow | ✅ Diet step + Health step conditionally shown |
+| POST /progress | ✅ |
+| GET /progress | ✅ |
+| Resume capability | ✅ Local + Remote |
+| Final summary | ✅ With edit buttons |
+| Error handling + retry | ✅ |
+| Local persistence | ✅ AsyncStorage |
+| Clean state management | ✅ Context + useReducer |
+| TypeScript | ✅ |
 
-You've successfully run and modified your React Native App. :partying_face:
+---
 
-### Now what?
+## 🎨 Design Decisions
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
+- **Orange (#F4A623)** as primary — energetic, fitness-appropriate
+- Cards with border highlight on selection — clear feedback
+- Emoji per option — scannable and fun
+- Conditional steps show a badge explaining *why* they're shown — transparency for the user
+- Footer navigation always visible — no scroll needed to navigate
 
-# Troubleshooting
+---
 
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+## 📹 Demo Video
 
-# Learn More
+[Link to demo video - to be added]
 
-To learn more about React Native, take a look at the following resources:
+---
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+## 🔗 Submission Links
+
+- GitHub: [your-repo-url]
+- Demo Video: [your-video-url]
+
+---
+
+Built with ❤️ for Lemon Studios
